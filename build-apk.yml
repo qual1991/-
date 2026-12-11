@@ -1,0 +1,52 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:  # 手动触发
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      
+      - name: Install Flutter SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl git unzip xz-utils zip
+          cd $HOME
+          wget -q https://storage.googleapis.com/flutter_release_release/bin/packages/flutter_tools_v3.27.4-0.3-prev.tar.xz
+          tar xf flutter*.tar.xz
+          echo "$HOME/flutter/bin" >> $GITHUB_PATH
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+      
+      - name: Get Flutter dependencies
+        run: flutter pub get
+      
+      - name: Accept Android licenses
+        run: |
+          flutter doctor --android-licenses || true
+          yes | sdkmanager --licenses 2>/dev/null || true
+      
+      - name: Build APK (Release)
+        run: |
+          flutter build apk --release --no-sound-null-safety
+        env:
+          JAVA_HOME: ${{ runner.tool_cache.java }}
+      
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-RecordPen-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
